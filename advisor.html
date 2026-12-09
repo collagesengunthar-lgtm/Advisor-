@@ -61,7 +61,12 @@ main{padding:20px;max-width:1100px}
 <div id="login" class="center" hidden><div class="box"><h1 style="text-align:center">Advisor sign in</h1><p style="text-align:center">Cyber Intelligence · Sengunthar Engineering College</p>
  <input id="em" type="email" placeholder="Email" autocomplete="username" autocapitalize="off"><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><div class="err" id="le"></div>
  <button class="btn pr" id="si" style="width:100%">Sign in</button><button class="btn" id="gi" style="width:100%;margin-top:8px">Sign in with Google</button></div></div>
-<div id="deny" class="center" hidden><div class="box"><h1>Not an advisor</h1><p id="dm">This account is not an advisor.</p><p>Your user ID:</p><input id="myuid" readonly onclick="this.select()"><p style="margin-top:12px">Send this ID to your admin. The admin adds you under Advisors and chooses your department. Then reload this page.</p><button class="btn" id="so2" style="width:100%">Sign out</button></div></div>
+<div id="deny" class="center" hidden><div class="box"><h1>Advisor access</h1><p id="dm">This account is not an advisor yet.</p>
+ <input id="rn" placeholder="Your full name" maxlength="60" autocomplete="name"><select id="rd" style="width:100%;margin-top:8px"><option>CSC Cyber</option><option>CSC A</option><option>CSC B</option></select>
+ <p id="rs" class="msg" style="margin-top:10px"></p>
+ <button class="btn pr" id="rq" style="width:100%;margin-top:8px">Request advisor access</button>
+ <p style="margin-top:12px" class="msg">Your request goes to the admin. When the admin approves it, this page opens automatically.</p>
+ <input id="myuid" type="hidden"><button class="btn" id="so2" style="width:100%;margin-top:8px">Sign out</button></div></div>
 <div id="app" hidden>
  <div class="top"><h2 id="ttl" style="flex:1">Advisor</h2><span class="chip ok" id="dpc"></span><button class="btn sm" id="so">Sign out</button></div>
  <div id="tabs"><button data-t="rev" class="on">To review <span id="nb"></span></button><button data-t="done">Reviewed</button><button data-t="stu">Students</button></div>
@@ -161,8 +166,16 @@ const out=()=>{stop();signOut(auth)};$("#so").onclick=out;$("#so2").onclick=out;
 const fail=e=>{$("#le").textContent=({"auth/invalid-credential":"Wrong email or password.","auth/invalid-email":"Enter a valid email.","auth/too-many-requests":"Too many tries. Wait a minute.","auth/popup-blocked":"Allow pop-ups, then try again.","auth/unauthorized-domain":"Add this site’s domain in Firebase → Authentication → Settings → Authorized domains."}[e.code])||e.message};
 $("#si").onclick=()=>signInWithEmailAndPassword(auth,$("#em").value.trim(),$("#pw").value).catch(fail);$("#pw").onkeydown=e=>{if(e.key==="Enter")$("#si").click()};
 $("#gi").onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(fail);
-const deny=(u,m)=>{$("#myuid").value=u.uid;$("#dm").textContent=m;show("deny")};
-onAuthStateChanged(auth,async u=>{me=null;adv=null;stop();if(!u){show("login");return}
+let denyUnsub=null;
+const deny=async(u,m)=>{$("#myuid").value=u.uid;$("#dm").textContent=m;$("#rn").value=$("#rn").value||u.displayName||"";show("deny");
+ if(denyUnsub){denyUnsub();denyUnsub=null}
+ try{denyUnsub=onSnapshot(doc(db,"advisors",u.uid),sn=>{if(sn.exists())location.reload()},()=>{})}catch(e){}
+ const rs=$("#rs"),rq=$("#rq");rs.textContent="";rq.disabled=false;rq.textContent="Request advisor access";
+ try{const r=await getDoc(doc(db,"advisorRequests",u.uid));if(r.exists()){const v=r.data();$("#rn").value=v.name||$("#rn").value;if(v.dept)$("#rd").value=v.dept;rs.textContent="Request sent for "+(v.dept||"")+". Waiting for admin approval.";rq.textContent="Update request"}}catch(e){rs.textContent="Could not check your request ("+e.code+"). Publish the new Firestore rules, then reload."}
+ rq.onclick=async()=>{const name=$("#rn").value.trim();if(!name){toast("Enter your name",1);return}rq.disabled=true;
+  try{await setDoc(doc(db,"advisorRequests",u.uid),{uid:u.uid,name,email:u.email||"",dept:$("#rd").value,status:"pending",ts:Date.now()});rs.textContent="Request sent for "+$("#rd").value+". Waiting for admin approval.";rq.textContent="Update request";toast("Request sent to admin")}
+  catch(e){toast("Could not send request ("+e.code+")",1)}rq.disabled=false}};
+onAuthStateChanged(auth,async u=>{me=null;adv=null;stop();if(denyUnsub){denyUnsub();denyUnsub=null}if(!u){show("login");return}
  try{const d=await getDoc(doc(db,"advisors",u.uid));if(!d.exists()){deny(u,"This account ("+(u.email||"no email")+") is not an advisor yet.");return}adv=d.data()}
  catch(e){deny(u,"Could not check advisor access ("+e.code+"). Publish the new Firestore rules, then reload.");return}
  me=u;$("#dpc").textContent="🏫 "+adv.dept;$("#ttl").textContent="Advisor · "+(adv.name||u.email||"");view="rev";document.querySelectorAll("#tabs button").forEach((x,i)=>x.classList.toggle("on",i===0));show("app");start();render()});
