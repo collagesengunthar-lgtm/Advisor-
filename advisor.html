@@ -55,6 +55,12 @@ main{padding:20px;max-width:1100px}
 @media(max-height:820px){.cyl-xl{width:78px;height:78px}.hero-ph{width:150px;height:150px}.nm{font-size:2rem}}
 
 .top{position:sticky;top:0}.top h2{font-size:1.05rem}#tabs{display:flex;gap:6px;padding:10px 14px}#tabs button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--l);background:var(--p);font:inherit;color:inherit;cursor:pointer}#tabs button.on{border-color:var(--o);color:var(--o)}main{padding:14px;max-width:900px;margin:0 auto}</style>
+<style id="cf-ld">
+.cf-ld{position:relative!important;color:transparent!important;-webkit-text-fill-color:transparent!important;pointer-events:none!important;cursor:wait!important}
+.cf-ld>*{visibility:hidden}
+.cf-ld::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:cfsp .7s linear infinite;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
+@keyframes cfsp{to{transform:rotate(360deg)}}
+</style>
 </head>
 <body>
 <div id="boot" class="center"><div class="box"><h1>Advisor</h1><p class="msg" id="bootm">Loading…</p></div></div>
@@ -153,10 +159,10 @@ const A={
   <div class="row" style="border:0;padding:0;background:none;justify-content:flex-end"><button class="btn pr" id="gs">Save marks</button></div></div>`;
   $("#sheet").classList.add("on");$("#sx").onclick=()=>$("#sheet").classList.remove("on");
   $("#gs").onclick=async()=>{const raw=$("#gx").value,xp=Math.round(Number(raw));if(raw===""||!(xp>=0&&xp<=a.max)){toast("Enter marks from 0 to "+a.max,1);return}
-   const fb=$("#gf").value.trim(),tot=axOf(s.uid,s.id)+(counts(s.asg)?xp:0),btn=$("#gs");btn.disabled=true;
+   const fb=$("#gf").value.trim(),tot=axOf(s.uid,s.id)+(counts(s.asg)?xp:0),btn=$("#gs");btn.disabled=true;btn.classList.add("cf-ld");
    const ok=await run(async()=>{await updateDoc(doc(db,"submissions",s.id),{xp,fb,graded:true,gradedTs:Date.now(),gradedBy:me.uid,gradedByName:adv.name||me.email||""});await updateDoc(doc(db,"users",s.uid),{ax:tot});
     await setDoc(doc(collection(db,"notifs")),{toUid:s.uid,fromUid:me.uid,from:"advisor",type:"grade",t:(a.title||s.asgTitle||"Assignment")+": "+xp+"/"+a.max+" marks"+(fb?" · "+snip(fb,80):""),h:"asg-"+s.asg,ts:Date.now(),read:false})},"Marks saved");
-   btn.disabled=false;if(ok)$("#sheet").classList.remove("on")}},
+   btn.disabled=false;btn.classList.remove("cf-ld");if(ok)$("#sheet").classList.remove("on")}},
  xl(){const L=mine().sort((a,b)=>String(a.name||a.id).localeCompare(String(b.name||b.id))),AS=D.asg.slice().sort((a,b)=>(a.ts||0)-(b.ts||0));if(!L.length){toast("No students yet",1);return}
   const rows=[["No","Name","ID"].concat(AS.map(a=>a.title+" (max "+a.max+")"),["Assignments submitted","Assignment XP"])].concat(L.map((u,i)=>{const mk=AS.map(a=>{const s=D.subs.find(x=>x.uid===u.uid&&x.asg===a.id);return s?(s.graded?+s.xp:"Submitted"):"–"});return[i+1,u.name||"",u.id||""].concat(mk,[AS.filter(a=>D.subs.some(x=>x.uid===u.uid&&x.asg===a.id)).length,axOf(u.uid)])}));
   dl(adv.dept.replace(/\W+/g,"-")+"-marks-"+stamp()+".xlsx",xlsxBlob([{name:"Marks",rows,w:[5,24,18].concat(AS.map(()=>14),[12,12])}]));toast("Excel downloaded")}};
@@ -164,17 +170,18 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&
 /* ---------- auth ---------- */
 const out=()=>{stop();signOut(auth)};$("#so").onclick=out;$("#so2").onclick=out;
 const fail=e=>{$("#le").textContent=({"auth/invalid-credential":"Wrong email or password.","auth/invalid-email":"Enter a valid email.","auth/too-many-requests":"Too many tries. Wait a minute.","auth/popup-blocked":"Allow pop-ups, then try again.","auth/unauthorized-domain":"Add this site’s domain in Firebase → Authentication → Settings → Authorized domains."}[e.code])||e.message};
-$("#si").onclick=()=>signInWithEmailAndPassword(auth,$("#em").value.trim(),$("#pw").value).catch(fail);$("#pw").onkeydown=e=>{if(e.key==="Enter")$("#si").click()};
-$("#gi").onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(fail);
+const LD=async(b,p)=>{b.classList.add("cf-ld");b.disabled=true;try{return await p}finally{b.classList.remove("cf-ld");b.disabled=false}};
+$("#si").onclick=()=>LD($("#si"),signInWithEmailAndPassword(auth,$("#em").value.trim(),$("#pw").value).catch(fail));$("#pw").onkeydown=e=>{if(e.key==="Enter")$("#si").click()};
+$("#gi").onclick=()=>LD($("#gi"),signInWithPopup(auth,new GoogleAuthProvider()).catch(fail));
 let denyUnsub=null;
 const deny=async(u,m)=>{$("#myuid").value=u.uid;$("#dm").textContent=m;$("#rn").value=$("#rn").value||u.displayName||"";show("deny");
  if(denyUnsub){denyUnsub();denyUnsub=null}
  try{denyUnsub=onSnapshot(doc(db,"advisors",u.uid),sn=>{if(sn.exists())location.reload()},()=>{})}catch(e){}
  const rs=$("#rs"),rq=$("#rq");rs.textContent="";rq.disabled=false;rq.textContent="Request advisor access";
  try{const r=await getDoc(doc(db,"advisorRequests",u.uid));if(r.exists()){const v=r.data();$("#rn").value=v.name||$("#rn").value;if(v.dept)$("#rd").value=v.dept;rs.textContent="Request sent for "+(v.dept||"")+". Waiting for admin approval.";rq.textContent="Update request"}}catch(e){rs.textContent="Could not check your request ("+e.code+"). Publish the new Firestore rules, then reload."}
- rq.onclick=async()=>{const name=$("#rn").value.trim();if(!name){toast("Enter your name",1);return}rq.disabled=true;
+ rq.onclick=async()=>{const name=$("#rn").value.trim();if(!name){toast("Enter your name",1);return}rq.disabled=true;rq.classList.add("cf-ld");
   try{await setDoc(doc(db,"advisorRequests",u.uid),{uid:u.uid,name,email:u.email||"",dept:$("#rd").value,status:"pending",ts:Date.now()});rs.textContent="Request sent for "+$("#rd").value+". Waiting for admin approval.";rq.textContent="Update request";toast("Request sent to admin")}
-  catch(e){toast("Could not send request ("+e.code+")",1)}rq.disabled=false}};
+  catch(e){toast("Could not send request ("+e.code+")",1)}rq.disabled=false;rq.classList.remove("cf-ld")}};
 onAuthStateChanged(auth,async u=>{me=null;adv=null;stop();if(denyUnsub){denyUnsub();denyUnsub=null}if(!u){show("login");return}
  try{const d=await getDoc(doc(db,"advisors",u.uid));if(!d.exists()){deny(u,"This account ("+(u.email||"no email")+") is not an advisor yet.");return}adv=d.data()}
  catch(e){deny(u,"Could not check advisor access ("+e.code+"). Publish the new Firestore rules, then reload.");return}
