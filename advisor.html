@@ -54,13 +54,14 @@ main{padding:20px;max-width:1100px}
 #enter{overflow-y:auto;justify-content:safe center}
 @media(max-height:820px){.cyl-xl{width:78px;height:78px}.hero-ph{width:150px;height:150px}.nm{font-size:2rem}}
 
-.top{position:sticky;top:0}.top h2{font-size:1.05rem}#tabs{display:flex;gap:6px;padding:10px 14px}#tabs button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--l);background:var(--p);font:inherit;color:inherit;cursor:pointer}#tabs button.on{border-color:var(--o);color:var(--o)}main{padding:14px;max-width:900px;margin:0 auto}</style>
+.top{position:sticky;top:0}.top h2{font-size:1.05rem}#tabs{display:flex;gap:6px;padding:10px 14px}#tabs button{flex:1;font-size:13px;padding:0 4px;min-height:44px;border-radius:10px;border:1px solid var(--l);background:var(--p);font:inherit;color:inherit;cursor:pointer}#tabs button.on{border-color:var(--o);color:var(--o)}main{padding:14px;max-width:900px;margin:0 auto}</style>
 <style id="cf-ld">
 .cf-ld{position:relative!important;color:transparent!important;-webkit-text-fill-color:transparent!important;pointer-events:none!important;cursor:wait!important}
 .cf-ld>*{visibility:hidden}
 .cf-ld::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:cfsp .7s linear infinite;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
 @keyframes cfsp{to{transform:rotate(360deg)}}
 </style>
+<style>textarea{width:100%;background:var(--bg);border:1px solid var(--l);border-radius:10px;padding:10px 12px;min-height:90px;resize:vertical}.fl{display:block;font-size:13px;color:var(--m);margin:10px 0 4px}.fc{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px}.fc input{width:auto;min-height:0}.mbox.big{max-height:90vh;overflow:auto}</style>
 </head>
 <body>
 <div id="boot" class="center"><div class="box"><h1>Advisor</h1><p class="msg" id="bootm">Loading…</p></div></div>
@@ -75,7 +76,7 @@ main{padding:20px;max-width:1100px}
  <input id="myuid" type="hidden"><button class="btn" id="so2" style="width:100%;margin-top:8px">Sign out</button></div></div>
 <div id="app" hidden>
  <div class="top"><h2 id="ttl" style="flex:1">Advisor</h2><span class="chip ok" id="dpc"></span><button class="btn sm" id="so">Sign out</button></div>
- <div id="tabs"><button data-t="rev" class="on">To review <span id="nb"></span></button><button data-t="done">Reviewed</button><button data-t="stu">Students</button></div>
+ <div id="tabs"><button data-t="rev" class="on">To review <span id="nb"></span></button><button data-t="done">Reviewed</button><button data-t="stu">Students</button><button data-t="asg">Assignments</button></div>
  <main id="main"></main>
 </div>
 <div id="modal"></div><div id="sheet"></div><div id="toast" role="status"></div>
@@ -87,7 +88,7 @@ setTimeout(function(){if(!window.__adv)m.innerHTML="Could not load Firebase. Che
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-import{getFirestore,doc,getDoc,setDoc,updateDoc,collection,onSnapshot,query,where}from"https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import{getFirestore,doc,getDoc,setDoc,updateDoc,collection,onSnapshot,query,where,writeBatch}from"https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyCiejOPNqtM5_yo4b70oSIwq83y-ZsdMSU",authDomain:"c-progarmin.firebaseapp.com",projectId:"c-progarmin",storageBucket:"c-progarmin.firebasestorage.app",messagingSenderId:"226410285609",appId:"1:226410285609:web:b6258a68d1eea824136a38"});const auth=getAuth(app),db=getFirestore(app);window.__adv=1;
 const $=s=>document.querySelector(s),esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return !t?"":m<1?"just now":m<60?m+"m ago":m<1440?Math.floor(m/60)+"h ago":Math.floor(m/1440)+"d ago"};
@@ -139,6 +140,9 @@ function start(){stop();
  subs.push(onSnapshot(collection(db,"users"),sn=>{D.users=sn.docs.map(d=>Object.assign({},d.data(),{uid:d.id}));render()},err))}
 /* ---------- views ---------- */
 const V={
+ asg(){const L=D.asg.filter(x=>!x.dept||x.dept===adv.dept).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  $("#main").innerHTML=`<div class="tools"><button class="btn pr" data-a="asnew">+ Create assignment for ${esc(adv.dept)}</button></div>`+(L.length?L.map(a=>{const own=a.dept===adv.dept,n=D.subs.filter(s=>s.asg===a.id).length,fin=!!(a.finish&&Date.now()>a.finish);
+   return `<div class="row"><div class="grow"><b>${esc(a.title)}</b> <span class="chip ${a.status==="live"?"ok":"bad"}">${a.status==="live"?"Live":"Closed"}</span> <span class="chip">${esc(a.dept||"All departments")}</span>${a.hidden?' <span class="chip bad">Hidden</span>':fin?' <span class="chip bad">Finished</span>':""}<br><small>${a.type==="text"?"Text answer":"C code"} · up to ${a.max} XP · ${a.nans||5} answer${(a.nans||5)>1?"s":""}${a.due?" · due "+new Date(a.due).toLocaleDateString():""}${a.finish?" · hides "+new Date(a.finish).toLocaleDateString():""} · ${n} submitted${own?"":" · set by admin"}</small></div>${own?`<div class="acts" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-a="asedit" data-id="${esc(a.id)}">Edit</button><button class="btn sm" data-a="ashide" data-id="${esc(a.id)}">${a.hidden?"Unhide":"Hide"}</button><button class="btn sm" data-a="astog" data-id="${esc(a.id)}">${a.status==="live"?"Close":"Go live"}</button></div>`:""}</div>`}).join(""):empty("No assignments yet. Tap Create assignment."))},
  rev(){list(false)},done(){list(true)},
  stu(){const L=mine().map(u=>{const ids=new Set(D.subs.filter(s=>s.uid===u.uid).map(s=>s.asg)),c=D.asg.filter(a=>a.count!==false);return{u,sub:c.filter(a=>ids.has(a.id)).length,tot:c.length,xp:axOf(u.uid)}}).sort((a,b)=>b.xp-a.xp);
   $("#main").innerHTML=`<div class="tools"><button class="btn" data-a="xl">📊 Export marks (Excel)</button></div><p class="msg" style="margin-bottom:10px">${L.length} students in ${esc(adv.dept)}</p>`+(L.length?L.map(x=>`<div class="row">${av(x.u)}<div class="grow"><b>${esc(x.u.name||x.u.id)}</b><br><small>@${esc(x.u.id||"")} · ${x.sub}/${x.tot} assignments submitted</small></div><span class="chip ${x.xp?"ok":"bad"}">${x.xp} XP</span></div>`).join(""):empty("No students in this department yet."))}};
@@ -151,7 +155,43 @@ function list(done){const q=st.q.toLowerCase();
  $("#body").innerHTML=L.length?L.slice(0,80).map(s=>{const u=U(s.uid),a=D.asg.find(x=>x.id===s.asg)||{max:s.max};return `<div class="row">${av(u)}<div class="grow"><b>${esc(s.name||u.name||s.h)}</b> <small>@${esc(s.h||u.id||"")}</small><br><small>${esc(s.asgTitle||a.title||"")} · ${ago(s.ts)}</small><br><span class="chip ${s.graded?"ok":"bad"}">${s.graded?"Marks "+s.xp+"/"+(a.max||s.max):"To review"}</span></div><button class="btn sm ${s.graded?"":"pr"}" data-a="rev" data-id="${esc(s.id)}">${s.graded?"Edit marks":"Review"}</button></div>`}).join(""):empty(done?"No reviewed assignments yet.":"Nothing to review right now 🎉");
  if(keep){const i=$("#q");if(i){i.focus()}}}
 /* ---------- actions ---------- */
+
+const MAXC=5;
+function asForm(a){return new Promise(res=>{const o=$("#modal"),dv=t=>t?new Date(t).toISOString().slice(0,10):"";
+ o.innerHTML=`<div class="mbox big" role="dialog"><h3>${a?"Edit assignment":"Create assignment"} · ${esc(adv.dept)}</h3>
+ <label class="fl">Title</label><input id="af_t" maxlength="80" value="${esc(a?a.title:"")}">
+ <label class="fl">Instructions for students</label><textarea id="af_d" maxlength="2000">${esc(a?a.desc:"")}</textarea>
+ <label class="fl">Add attachments (max 3 files, 700 KB each)</label><input id="af_f" type="file" multiple>${a&&a.files&&a.files.length?`<small class="msg">${a.files.length} existing file(s) are kept.</small>`:""}
+ <label class="fl">Answer type</label><select id="af_y"><option value="code"${a&&a.type!=="text"||!a?" selected":""}>C code</option><option value="text"${a&&a.type==="text"?" selected":""}>Text answer</option></select>
+ <label class="fl">Maximum Assignment XP</label><input id="af_m" type="number" min="1" max="1000" value="${a?a.max:50}">
+ <label class="fl">Deadline (optional)</label><input id="af_due" type="date" value="${dv(a&&a.due)}">
+ <label class="fl">Finish date (optional): hides it from students after this date</label><input id="af_fin" type="date" value="${dv(a&&a.finish)}">
+ <label class="fl">Number of answers per student (1 to 20)</label><input id="af_n" type="number" min="1" max="20" value="${a?(a.nans||5):5}">
+ <label class="fc"><input id="af_c" type="checkbox"${a?(a.count!==false?" checked":""):" checked"}> Counts toward Assign XP (only 5 can count)</label>
+ <label class="fc"><input id="af_h" type="checkbox"${a&&a.hidden?" checked":""}> Hide from students now</label>
+ <label class="fl">Status</label><select id="af_s"><option value="live"${!a||a.status==="live"?" selected":""}>live</option><option value="closed"${a&&a.status==="closed"?" selected":""}>closed</option></select>
+ <p class="msg" id="af_e" style="color:var(--r);margin:8px 0 0"></p>
+ <div class="row" style="border:0;padding:0;background:none;margin:12px 0 0"><button class="btn" id="af_x">Cancel</button><button class="btn pr" id="af_ok">${a?"Save":"Send to students"}</button></div></div>`;
+ o.classList.add("on");const close=v=>{o.classList.remove("on");res(v)};$("#af_x").onclick=()=>close(null);
+ $("#af_ok").onclick=()=>{const t=$("#af_t").value.trim(),e=$("#af_e"),files=[...$("#af_f").files];if(!t){e.textContent="Add a title";return}if(files.length>3){e.textContent="Maximum 3 files";return}const big=files.find(f=>f.size>700*1024);if(big){e.textContent=big.name+" is larger than 700 KB";return}
+  const oc=D.asg.filter(x=>x.count!==false&&(!a||x.id!==a.id)&&(!x.dept||x.dept===adv.dept)).length;if($("#af_c").checked&&oc>=MAXC){e.textContent="Only 5 assignments can count toward Assign XP. Turn it off here or on another assignment.";return}
+  const dd=x=>x?new Date(x+"T23:59:59").getTime():0;
+  close({files,data:{title:t,desc:$("#af_d").value.trim(),type:$("#af_y").value,max:Math.max(1,Math.min(1000,Math.round(+$("#af_m").value)||50)),due:dd($("#af_due").value),finish:dd($("#af_fin").value),hidden:$("#af_h").checked,count:$("#af_c").checked,nans:Math.max(1,Math.min(20,Math.round(+$("#af_n").value)||1)),status:$("#af_s").value}})}})}
+const rdF=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]||"");r.onerror=()=>rej(new Error("Could not read "+f.name));r.readAsDataURL(f)});
+async function asSave(a){const r=await asForm(a);if(!r)return;const d=r.data;
+ const ok=await run(async()=>{const ref=a?doc(db,"assignments",a.id):doc(collection(db,"assignments")),files=(a&&a.files||[]).slice();
+  if(a&&files.length+r.files.length>8)throw new Error("Maximum 8 files per assignment");
+  for(const f of r.files){const fr=doc(collection(db,"assignmentFiles"));await setDoc(fr,{name:f.name,mime:f.type||"application/octet-stream",size:f.size,data:await rdF(f),ts:Date.now(),uid:me.uid});files.push({id:fr.id,name:f.name,size:f.size})}
+  const full=Object.assign({},a||{},d,{files,dept:adv.dept,ts:a?a.ts:Date.now(),by:a&&a.by?a.by:(me.email||me.uid),byRole:"advisor",byName:adv.name||me.email||"",byUid:me.uid});delete full.id;
+  await setDoc(ref,full);
+  if(!a&&d.status==="live"&&!d.hidden){const ts=Date.now(),L=mine().map(u=>u.uid).filter(x=>x&&x!==me.uid);for(let i=0;i<L.length;i+=400){const b=writeBatch(db);L.slice(i,i+400).forEach(u=>b.set(doc(collection(db,"notifs")),{toUid:u,fromUid:me.uid,from:"advisor",type:"asg",t:d.title+" · up to "+d.max+" XP",h:"asg-"+ref.id,ts,read:false}));await b.commit()}}
+  if(a&&(a.count!==false)!==d.count){const us=[...new Set(D.subs.filter(s=>s.asg===a.id&&s.graded).map(s=>s.uid))];for(const u of us){const tot=D.subs.filter(s=>s.uid===u&&s.graded&&s.id!==undefined&&(s.asg===a.id?d.count:counts(s.asg))).reduce((t,s)=>t+(+s.xp||0),0);await updateDoc(doc(db,"users",u),{ax:tot})}}
+ },a?"Assignment saved":"Assignment sent to "+adv.dept)}
 const A={
+ asnew(){asSave()},
+ asedit(d){const a=D.asg.find(x=>x.id===d.id);if(a&&a.dept===adv.dept)asSave(a)},
+ async ashide(d){const a=D.asg.find(x=>x.id===d.id);if(!a||a.dept!==adv.dept)return;const h=!a.hidden;await run(()=>updateDoc(doc(db,"assignments",a.id),h?{hidden:true}:{hidden:false,finish:0}),h?"Hidden from students":"Visible to students")},
+ async astog(d){const a=D.asg.find(x=>x.id===d.id);if(!a||a.dept!==adv.dept)return;const live=a.status!=="live";await run(()=>updateDoc(doc(db,"assignments",a.id),{status:live?"live":"closed"}),live?"Assignment is live":"Assignment closed")},
  rev(d){const s=D.subs.find(x=>x.id===d.id);if(!s)return;const a=D.asg.find(x=>x.id===s.asg)||{max:s.max||200,title:s.asgTitle},u=U(s.uid);
   $("#sheet").innerHTML=`<div class="sbox"><div class="row" style="border:0;padding:0;background:none">${av(u)}<div class="grow"><b>${esc(s.name||u.name||s.h)}</b> <small>@${esc(s.h||"")}</small><br><small>${esc(a.title||s.asgTitle||"")} · ${ago(s.ts)}</small></div><button class="btn sm" id="sx">✕</button></div>
   <pre style="white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--l);border-radius:10px;padding:12px;margin:10px 0;max-height:46vh;overflow:auto;font:13px ui-monospace,Consolas,monospace">${esc(s.text)}</pre>
