@@ -187,10 +187,13 @@ async function asSave(a){const r=await asForm(a);if(!r)return;const d=r.data;
   if(!a&&d.status==="live"&&!d.hidden){const ts=Date.now(),L=mine().map(u=>u.uid).filter(x=>x&&x!==me.uid);for(let i=0;i<L.length;i+=400){const b=writeBatch(db);L.slice(i,i+400).forEach(u=>b.set(doc(collection(db,"notifs")),{toUid:u,fromUid:me.uid,from:"advisor",type:"asg",t:d.title+" · up to "+d.max+" XP",h:"asg-"+ref.id,ts,read:false}));await b.commit()}}
   if(a&&(a.count!==false)!==d.count){const us=[...new Set(D.subs.filter(s=>s.asg===a.id&&s.graded).map(s=>s.uid))];for(const u of us){const tot=D.subs.filter(s=>s.uid===u&&s.graded&&s.id!==undefined&&(s.asg===a.id?d.count:counts(s.asg))).reduce((t,s)=>t+(+s.xp||0),0);await updateDoc(doc(db,"users",u),{ax:tot})}}
  },a?"Assignment saved":"Assignment sent to "+adv.dept)}
-const SUBH=["No","Name","ID","Assignment","Submitted at","Status","Marks","Max marks","Feedback","Code / Answer"],SUBW=[5,22,18,24,20,12,9,10,28,80];
+const SUBH=["No","Name","ID","Assignment","Question No","Question","Code / Answer","Submitted at","Status","Marks","Max marks","Feedback"],SUBW=[5,22,18,24,10,34,70,20,12,9,10,28];
 const nm0=s=>String(s==null?"":s),fin=v=>isFinite(+v)&&v!==""&&v!=null?+v:"";
 const subList=f=>D.subs.filter(f).sort((a,b)=>nm0(a.name||a.h).localeCompare(nm0(b.name||b.h))||nm0(a.asgTitle).localeCompare(nm0(b.asgTitle),undefined,{numeric:true})||(a.ts||0)-(b.ts||0));
-const subRow=(s,i)=>{const a=D.asg.find(x=>x.id===s.asg)||{},u=U(s.uid);return[i+1,s.name||u.name||"",s.h||u.id||"",s.asgTitle||a.title||"",s.ts?new Date(s.ts).toLocaleString():"",s.graded?"Reviewed":"To review",s.graded?fin(s.xp):"",fin(a.max||s.max),s.fb||"",s.text||""]};
+const parseAns=(t,n)=>{t=nm0(t);let p=[t];if(/^===== Answer \d+ =====\n/.test(t))p=t.split(/^===== Answer \d+ =====\n/m).slice(1).map(x=>x.replace(/\n+$/,""));
+ const r=p.map(x=>{const m=/^Question: ([^\n]*)\nAnswer:\n([\s\S]*)$/.exec(x);return m?{q:m[1],a:m[2]}:{q:"",a:x}});while(r.length<n)r.push({q:"",a:""});return r};
+const subRows=L=>{let k=0;const out=[];L.forEach(s=>{const a=D.asg.find(x=>x.id===s.asg)||{},u=U(s.uid),n=Math.max(1,Math.min(20,+a.nans||1));
+ parseAns(s.text,n).forEach((x,qi)=>{k++;const f=qi===0;out.push([k,s.name||u.name||"",s.h||u.id||"",s.asgTitle||a.title||"",qi+1,x.q,x.a.trim()?x.a:"(not answered)",f&&s.ts?new Date(s.ts).toLocaleString():"",f?(s.graded?"Reviewed":"To review"):"",f&&s.graded?fin(s.xp):"",f?fin(a.max||s.max):"",f?(s.fb||""):""])})});return out};
 const stuStat=u=>{const ids=new Set(D.subs.filter(s=>s.uid===u.uid).map(s=>s.asg)),c=D.asg.filter(a=>a.count!==false),mineS=D.subs.filter(s=>s.uid===u.uid);return{sub:c.filter(a=>ids.has(a.id)).length,tot:c.length,rev:mineS.filter(s=>s.graded).length,all:mineS.length,xp:axOf(u.uid)}};
 const fname=t=>nm0(t).replace(/[^\w\-]+/g,"-").replace(/^-+|-+$/g,"")||"student";
 const A={
@@ -211,11 +214,11 @@ const A={
    btn.disabled=false;btn.classList.remove("cf-ld");if(ok)$("#sheet").classList.remove("on")}},
 xlu(d){const u=U(d.id);if(!u.uid){toast("Student not found",1);return}const t=stuStat(u),L=subList(s=>s.uid===u.uid);
   const prof=[["Field","Value"],["Name",u.name||""],["ID",u.id||""],["Department",dOf(u)],["Assignments submitted",t.sub+" of "+t.tot],["Submissions reviewed",t.rev+" of "+t.all],["Assignment XP",t.xp],["Exported on",new Date().toLocaleString()]];
-  dl(fname(u.id||u.name)+"-submissions-"+stamp()+".xlsx",xlsxBlob([{name:"Student info",rows:prof,w:[26,34]},{name:"Submissions",rows:[SUBH].concat(L.map(subRow)),w:SUBW}]));toast("Excel downloaded")},
+  dl(fname(u.id||u.name)+"-submissions-"+stamp()+".xlsx",xlsxBlob([{name:"Student info",rows:prof,w:[26,34]},{name:"Submissions",rows:[SUBH].concat(subRows(L)),w:SUBW}]));toast("Excel downloaded")},
  xla(){const U2=mine().sort((a,b)=>nm0(a.name||a.id).localeCompare(nm0(b.name||b.id)));if(!U2.length){toast("No students yet",1);return}
   const ids=new Set(U2.map(u=>u.uid)),L=subList(s=>ids.has(s.uid)),
   st=[["No","Name","ID","Department","Assignments submitted","Submissions reviewed","Assignment XP"]].concat(U2.map((u,i)=>{const t=stuStat(u);return[i+1,u.name||"",u.id||"",dOf(u),t.sub+" of "+t.tot,t.rev+" of "+t.all,t.xp]}));
-  dl(adv.dept.replace(/\W+/g,"-")+"-all-students-code-"+stamp()+".xlsx",xlsxBlob([{name:"Students",rows:st,w:[5,24,18,14,14,14,12]},{name:"Submissions + code",rows:[SUBH].concat(L.map(subRow)),w:SUBW}]));toast("Excel downloaded")},
+  dl(adv.dept.replace(/\W+/g,"-")+"-all-students-code-"+stamp()+".xlsx",xlsxBlob([{name:"Students",rows:st,w:[5,24,18,14,14,14,12]},{name:"Submissions + code",rows:[SUBH].concat(subRows(L)),w:SUBW}]));toast("Excel downloaded")},
  xl(){const L=mine().sort((a,b)=>String(a.name||a.id).localeCompare(String(b.name||b.id))),AS=D.asg.slice().sort((a,b)=>(a.ts||0)-(b.ts||0));if(!L.length){toast("No students yet",1);return}
   const rows=[["No","Name","ID"].concat(AS.map(a=>a.title+" (max "+a.max+")"),["Assignments submitted","Assignment XP"])].concat(L.map((u,i)=>{const mk=AS.map(a=>{const s=D.subs.find(x=>x.uid===u.uid&&x.asg===a.id);return s?(s.graded?+s.xp:"Submitted"):"–"});return[i+1,u.name||"",u.id||""].concat(mk,[AS.filter(a=>D.subs.some(x=>x.uid===u.uid&&x.asg===a.id)).length,axOf(u.uid)])}));
   dl(adv.dept.replace(/\W+/g,"-")+"-marks-"+stamp()+".xlsx",xlsxBlob([{name:"Marks",rows,w:[5,24,18].concat(AS.map(()=>14),[12,12])}]));toast("Excel downloaded")}};
